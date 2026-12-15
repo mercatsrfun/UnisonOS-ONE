@@ -16,9 +16,13 @@ Item {
     property bool showSecondRow: false
     property bool showTime: true
 
-    readonly property real textPixelSize: Math.round(14 * ShellSettings.Settings.statusBarScaleFactor)
     readonly property real smallerTextPixelSize: Math.round(10 * ShellSettings.Settings.statusBarScaleFactor)
     readonly property real elementSpacing: 7
+    property real chargingWatts: 0.0
+    property bool briefPluggedIn: false
+
+    readonly property int batteryPercent: Math.max(0, Math.min(100, Math.round(MobileShell.BatteryInfo.percent || 75)))
+    readonly property bool isCharging: Boolean(MobileShell.BatteryInfo.pluggedIn) || root.briefPluggedIn
 
     readonly property string carrierText: {
         var lbl = (MobileShell.SignalStrengthInfo.label || "").trim();
@@ -29,6 +33,29 @@ Item {
     readonly property bool hasCellular: {
         var lbl = (MobileShell.SignalStrengthInfo.label || "").trim();
         return lbl.length > 0 && lbl !== "No SIM" && lbl !== "SIM Locked";
+    }
+
+    function pollBriefTelemetry() {
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", "file:///tmp/now_brief.json");
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === XMLHttpRequest.DONE && xhr.responseText && xhr.responseText.length > 2) {
+                try {
+                    var data = JSON.parse(xhr.responseText);
+                    if (data.charging !== undefined) root.briefPluggedIn = Boolean(data.charging);
+                    if (data.watts !== undefined) root.chargingWatts = Number(data.watts) || 0.0;
+                } catch (e) {}
+            }
+        };
+        xhr.send();
+    }
+
+    Timer {
+        interval: 2500
+        running: root.visible
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.pollBriefTelemetry()
     }
 
     Clock { id: clockSource }
@@ -59,127 +86,140 @@ Item {
 
             RowLayout {
                 id: mainRow
-                readonly property real rowHeight: Math.max(20, MobileShell.Constants.defaultTopPanelHeight - 10)
+                readonly property real rowHeight: Math.max(24, MobileShell.Constants.defaultTopPanelHeight - 10)
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredHeight: rowHeight
-                spacing: 0
+                spacing: 8
 
-                ClockText {
-                    visible: root.showTime
-                    Layout.fillHeight: true
-                    fontPixelSize: 15
-                    clockSource: clockSource
-                }
+                Item {
+                    id: leftSlot
+                    Layout.alignment: Qt.AlignVCenter
+                    implicitHeight: 26
+                    implicitWidth: root.isCharging ? chargePill.implicitWidth : (root.showTime ? timeLabel.implicitWidth : carrierLabel.implicitWidth)
 
-                Text {
-                    visible: !root.showTime
-                    Layout.fillHeight: true
-                    verticalAlignment: Text.AlignVCenter
-                    text: root.carrierText
-                    color: "#FFFFFF"
-                    font.family: "Google Sans Flex"
-                    font.pixelSize: 14
-                    font.weight: Font.Bold
-                    font.letterSpacing: 0.6
+                    Behavior on implicitWidth {
+                        NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+                    }
+
+                    Text {
+                        id: timeLabel
+                        visible: root.showTime && !root.isCharging
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Qt.formatTime(clockSource.dateTime, "h:mm")
+                        color: "#FFFFFF"
+                        font.family: "Google Sans Flex"
+                        font.pixelSize: 19
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: -0.2
+                    }
+
+                    Text {
+                        id: carrierLabel
+                        visible: !root.showTime && !root.isCharging
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.carrierText
+                        color: "#FFFFFF"
+                        font.family: "Google Sans Flex"
+                        font.pixelSize: 15
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.5
+                    }
+
+                    Rectangle {
+                        id: chargePill
+                        visible: root.isCharging
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 24
+                        radius: 12
+                        implicitWidth: chargeRow.implicitWidth + 18
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: "#129E5B" }
+                            GradientStop { position: 1.0; color: "#0B6E41" }
+                        }
+                        border.width: 1
+                        border.color: Qt.rgba(0.65, 1.0, 0.82, 0.42)
+
+                        RowLayout {
+                            id: chargeRow
+                            anchors.centerIn: parent
+                            spacing: 4
+
+                            Text {
+                                text: "⚡"
+                                color: "#D4FFEA"
+                                font.pixelSize: 12
+                                font.weight: Font.Bold
+                            }
+
+                            Text {
+                                text: root.chargingWatts > 0.5
+                                    ? (root.batteryPercent + "% · " + Math.round(root.chargingWatts) + "W")
+                                    : (root.batteryPercent + "%")
+                                color: "#FFFFFF"
+                                font.family: "Google Sans Flex"
+                                font.pixelSize: 13
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                    }
                 }
 
                 Item { Layout.fillWidth: true }
-                RowLayout {
-                    id: indicators
-                    Layout.alignment: Qt.AlignVCenter
-                    spacing: root.elementSpacing
-
-                    Canvas {
-                        width: 15; height: 15
+                    Item {
+                        width: 26
+                        height: 13
                         Layout.alignment: Qt.AlignVCenter
-                        property bool activeCell: root.hasCellular
-                        onActiveCellChanged: requestPaint()
-                        onPaint: {
-                            var ctx = getContext("2d");
-                            ctx.reset();
-                            ctx.fillStyle = "#FFFFFF";
-                            ctx.strokeStyle = "#FFFFFF";
-                            if (!activeCell) {
-                                ctx.beginPath();
-                                ctx.moveTo(5.2, 2.0);
-                                ctx.lineTo(11.8, 2.0);
-                                ctx.quadraticCurveTo(13.0, 2.0, 13.0, 3.2);
-                                ctx.lineTo(13.0, 12.8);
-                                ctx.quadraticCurveTo(13.0, 14.0, 11.8, 14.0);
-                                ctx.lineTo(3.2, 14.0);
-                                ctx.quadraticCurveTo(2.0, 14.0, 2.0, 12.8);
-                                ctx.lineTo(2.0, 5.4);
-                                ctx.closePath();
-                                ctx.fill();
-                                ctx.globalCompositeOperation = "destination-out";
-                                ctx.fillRect(8.2, 1.5, 5.5, 5.5);
-                                ctx.globalCompositeOperation = "source-over";
-                                ctx.lineWidth = 1.6;
-                                ctx.lineCap = "round";
-                                ctx.beginPath();
-                                ctx.moveTo(9.4, 2.5); ctx.lineTo(12.8, 5.9);
-                                ctx.moveTo(12.8, 2.5); ctx.lineTo(9.4, 5.9);
-                                ctx.stroke();
-                            } else {
-                                var heights = [4, 7, 10, 13];
-                                for (var i = 0; i < 4; i++) {
+                        readonly property real chargeRatio: Math.max(0.08, Math.min(1.0, root.batteryPercent / 100.0))
+
+                        Rectangle {
+                            x: 0
+                            y: 0.5
+                            width: 23
+                            height: 12
+                            radius: 3.5
+                            color: Qt.rgba(1, 1, 1, 0.24)
+                            border.width: 1.5
+                            border.color: "#FFFFFF"
+                            clip: true
+
+                            Rectangle {
+                                x: 0
+                                y: 0
+                                width: Math.round(23 * parent.parent.chargeRatio)
+                                height: 12
+                                radius: 3
+                                color: root.isCharging ? "#34D399" : "#FFFFFF"
+                            }
+
+                            Canvas {
+                                visible: root.isCharging
+                                anchors.centerIn: parent
+                                width: 8
+                                height: 10
+                                onPaint: {
+                                    var ctx = getContext("2d");
+                                    ctx.reset();
+                                    ctx.fillStyle = "#062E1B";
                                     ctx.beginPath();
-                                    ctx.roundedRect(1.5 + i * 3.3, 14 - heights[i], 2.2, heights[i], 1, 1);
+                                    ctx.moveTo(4.8, 0.5);
+                                    ctx.lineTo(1.2, 5.4);
+                                    ctx.lineTo(3.9, 5.4);
+                                    ctx.lineTo(3.2, 9.5);
+                                    ctx.lineTo(6.8, 4.6);
+                                    ctx.lineTo(4.1, 4.6);
+                                    ctx.closePath();
                                     ctx.fill();
                                 }
                             }
                         }
-                    }
-
-                    Canvas {
-                        width: 17; height: 15
-                        Layout.alignment: Qt.AlignVCenter
-                        onPaint: {
-                            var ctx = getContext("2d");
-                            ctx.reset();
-                            ctx.strokeStyle = "#FFFFFF";
-                            ctx.fillStyle = "#FFFFFF";
-                            ctx.lineCap = "round";
-                            ctx.lineWidth = 1.85;
-                            var cx = 8.5, cy = 12.6;
-                            var radii = [10.2, 6.8, 3.5];
-                            for (var i = 0; i < radii.length; i++) {
-                                ctx.beginPath();
-                                ctx.arc(cx, cy, radii[i], -Math.PI * 0.76, -Math.PI * 0.24);
-                                ctx.stroke();
-                            }
-                            ctx.beginPath();
-                            ctx.arc(cx, cy, 1.35, 0, Math.PI * 2);
-                            ctx.fill();
-                        }
-                    }
-
-                    Item {
-                        width: 25; height: 13
-                        Layout.alignment: Qt.AlignVCenter
-                        readonly property real chargeRatio: Math.max(0.12, Math.min(1.0, (MobileShell.BatteryInfo.percent || 75) / 100.0))
-                        onChargeRatioChanged: batFill.width = Math.round(18 * chargeRatio)
 
                         Rectangle {
-                            x: 0; y: 0.5
-                            width: 22; height: 12
-                            radius: 3.5
-                            color: "transparent"
-                            border.width: 1.5
-                            border.color: "#FFFFFF"
-                            Rectangle {
-                                id: batFill
-                                x: 2; y: 2
-                                width: Math.round(18 * parent.parent.chargeRatio)
-                                height: 8
-                                radius: 1.8
-                                color: "#FFFFFF"
-                            }
-                        }
-                        Rectangle {
-                            x: 23; y: 4.5
-                            width: 1.8; height: 4
+                            x: 24
+                            y: 4.5
+                            width: 1.8
+                            height: 4
                             radius: 0.9
                             color: "#FFFFFF"
                         }
@@ -209,4 +249,4 @@ Item {
             }
         }
     }
-}
+

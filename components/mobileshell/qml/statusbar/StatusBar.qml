@@ -1,65 +1,66 @@
-/*
- *  SPDX-FileCopyrightText: 2015 Marco Martin <mart@kde.org>
- *  SPDX-FileCopyrightText: 2021 Devin Lin <espidev@gmail.com>
- *
- *  SPDX-License-Identifier: LGPL-2.0-or-later
- */
-
-
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
 import QtQuick.Controls as Controls
-import QtQml.Models
-
 import org.kde.kirigami as Kirigami
-
-import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.clock
-import org.kde.plasma.private.systemtray as SystemTray
 import org.kde.plasma.components 3.0 as PlasmaComponents
-import org.kde.kitemmodels as KItemModels
 import org.kde.plasma.private.mobileshell as MobileShell
 import org.kde.plasma.private.mobileshell.shellsettingsplugin as ShellSettings
 import org.kde.plasma.private.mobileshell.state as MobileShellState
 
 Item {
     id: root
-
-    /**
-     * Whether to show a drop shadow under the status bar.
-     */
     property bool showDropShadow: false
-
-    /**
-     * The background color of the status bar.
-     */
     property color backgroundColor: "transparent"
-
-    /**
-     * Whether to show a second row of the status bar, with more information.
-     */
-    property bool showSecondRow: false // show extra row with date and mobile provider
-
-    /**
-     * Whether to show time. If set to false, the signal strength indicator is moved in its place.
-     */
+    property bool showSecondRow: false
     property bool showTime: true
 
-    readonly property real textPixelSize: Math.round(11 * ShellSettings.Settings.statusBarScaleFactor)
-    readonly property real smallerTextPixelSize: Math.round(9 * ShellSettings.Settings.statusBarScaleFactor)
-    readonly property real elementSpacing: Math.round(Kirigami.Units.smallSpacing * 1.5)
+    readonly property real smallerTextPixelSize: Math.round(10 * ShellSettings.Settings.statusBarScaleFactor)
+    readonly property real elementSpacing: 7
+    property real chargingWatts: 0.0
+    property bool briefPluggedIn: false
 
-    Clock {
-        id: clockSource
+    readonly property int batteryPercent: Math.max(0, Math.min(100, Math.round(MobileShell.BatteryInfo.percent || 75)))
+    readonly property bool isCharging: Boolean(MobileShell.BatteryInfo.pluggedIn) || root.briefPluggedIn
+
+    readonly property string carrierText: {
+        var lbl = (MobileShell.SignalStrengthInfo.label || "").trim();
+        if (lbl.length === 0 || lbl === "No SIM" || lbl === "SIM Locked") return "PROVIDER";
+        return lbl.toUpperCase();
     }
 
-    MobileShellState.PanelSettingsDBusClient {
-        id: panelSettings
-        screenName: Screen.name
+    readonly property bool hasCellular: {
+        var lbl = (MobileShell.SignalStrengthInfo.label || "").trim();
+        return lbl.length > 0 && lbl !== "No SIM" && lbl !== "SIM Locked";
     }
 
-    // drop shadow for icons
+    function pollBriefTelemetry() {
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", "file:///tmp/now_brief.json");
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === XMLHttpRequest.DONE && xhr.responseText && xhr.responseText.length > 2) {
+                try {
+                    var data = JSON.parse(xhr.responseText);
+                    if (data.charging !== undefined) root.briefPluggedIn = Boolean(data.charging);
+                    if (data.watts !== undefined) root.chargingWatts = Number(data.watts) || 0.0;
+                } catch (e) {}
+            }
+        };
+        xhr.send();
+    }
+
+    Timer {
+        interval: 2500
+        running: root.visible
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.pollBriefTelemetry()
+    }
+
+    Clock { id: clockSource }
+    MobileShellState.PanelSettingsDBusClient { id: panelSettings; screenName: Screen.name }
+
     MultiEffect {
         anchors.fill: control
         visible: showDropShadow
@@ -67,117 +68,185 @@ Item {
         blurMax: 16
         shadowEnabled: true
         shadowVerticalOffset: 1
-        shadowOpacity: 0.8
+        shadowOpacity: 0.55
     }
 
-    // screen top panel
     Controls.Control {
         id: control
         z: 1
-        topPadding: Kirigami.Units.smallSpacing
-        bottomPadding: Kirigami.Units.smallSpacing
-        rightPadding: Kirigami.Units.smallSpacing * 3 + panelSettings.statusBarLeftPadding
-        leftPadding: Kirigami.Units.smallSpacing * 3 + panelSettings.statusBarRightPadding
-
+        topPadding: 6
+        bottomPadding: 4
+        leftPadding: 18 + panelSettings.statusBarLeftPadding
+        rightPadding: 18 + panelSettings.statusBarRightPadding
         anchors.fill: parent
-        background: Rectangle {
-            id: panelBackground
-            color: backgroundColor
-        }
+        background: Rectangle { color: backgroundColor }
 
         contentItem: ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing / 2
+            spacing: 2
 
             RowLayout {
                 id: mainRow
-                readonly property real rowHeight: MobileShell.Constants.defaultTopPanelHeight - Kirigami.Units.smallSpacing * 2
-
+                readonly property real rowHeight: Math.max(24, MobileShell.Constants.defaultTopPanelHeight - 10)
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredHeight: rowHeight
+                spacing: 8
 
-                spacing: 0
-
-                // clock
-                ClockText {
-                    visible: root.showTime
-                    Layout.fillHeight: true
-                    fontPixelSize: textPixelSize
-                    clockSource: clockSource
-                }
-
-                MobileShell.SignalStrengthIndicator {
-                    Layout.fillHeight: true
-                    showLabel: true
-                    visible: !root.showTime
-                    textPixelSize: root.textPixelSize
-                }
-
-                // spacing in the middle
                 Item {
-                    Layout.fillWidth: true
+                    id: leftSlot
+                    Layout.alignment: Qt.AlignVCenter
+                    implicitHeight: 26
+                    implicitWidth: root.isCharging ? chargePill.implicitWidth : (root.showTime ? timeLabel.implicitWidth : carrierLabel.implicitWidth)
+
+                    Behavior on implicitWidth {
+                        NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+                    }
+
+                    Text {
+                        id: timeLabel
+                        visible: root.showTime && !root.isCharging
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Qt.formatTime(clockSource.dateTime, "h:mm")
+                        color: "#FFFFFF"
+                        font.family: "Google Sans Flex"
+                        font.pixelSize: 19
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: -0.2
+                    }
+
+                    Text {
+                        id: carrierLabel
+                        visible: !root.showTime && !root.isCharging
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.carrierText
+                        color: "#FFFFFF"
+                        font.family: "Google Sans Flex"
+                        font.pixelSize: 15
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 0.5
+                    }
+
+                    Rectangle {
+                        id: chargePill
+                        visible: root.isCharging
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 24
+                        radius: 12
+                        implicitWidth: chargeRow.implicitWidth + 18
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: "#129E5B" }
+                            GradientStop { position: 1.0; color: "#0B6E41" }
+                        }
+                        border.width: 1
+                        border.color: Qt.rgba(0.65, 1.0, 0.82, 0.42)
+
+                        RowLayout {
+                            id: chargeRow
+                            anchors.centerIn: parent
+                            spacing: 4
+
+                            Text {
+                                text: "⚡"
+                                color: "#D4FFEA"
+                                font.pixelSize: 12
+                                font.weight: Font.Bold
+                            }
+
+                            Text {
+                                text: root.chargingWatts > 0.5
+                                    ? (root.batteryPercent + "% · " + Math.round(root.chargingWatts) + "W")
+                                    : (root.batteryPercent + "%")
+                                color: "#FFFFFF"
+                                font.family: "Google Sans Flex"
+                                font.pixelSize: 13
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                    }
                 }
 
-                // system indicators
-                // using Layout.fillHeight here seems to cause polish loops, instead just define the height of the row
-                RowLayout {
-                    id: indicators
-                    Layout.leftMargin: Kirigami.Units.smallSpacing // applets have different spacing needs
-                    Layout.maximumHeight: mainRow.rowHeight
+                Item { Layout.fillWidth: true }
+                    Item {
+                        width: 26
+                        height: 13
+                        Layout.alignment: Qt.AlignVCenter
+                        readonly property real chargeRatio: Math.max(0.08, Math.min(1.0, root.batteryPercent / 100.0))
 
-                    spacing: root.elementSpacing
+                        Rectangle {
+                            x: 0
+                            y: 0.5
+                            width: 23
+                            height: 12
+                            radius: 3.5
+                            color: Qt.rgba(1, 1, 1, 0.24)
+                            border.width: 1.5
+                            border.color: "#FFFFFF"
+                            clip: true
 
-                    MobileShell.SignalStrengthIndicator {
-                        showLabel: false
-                        visible: root.showTime
-                        internetIndicator: internetIndicatorItem
-                        implicitHeight: mainRow.rowHeight
-                        Layout.preferredWidth: height
-                    }
-                    MobileShell.BluetoothIndicator {
-                        implicitHeight: mainRow.rowHeight
-                        Layout.preferredWidth: height
-                    }
-                    MobileShell.InternetIndicator {
-                        id: internetIndicatorItem
-                        implicitHeight: mainRow.rowHeight
-                        Layout.preferredWidth: height
-                    }
-                    MobileShell.VolumeIndicator {
-                        implicitHeight: mainRow.rowHeight
-                        Layout.preferredWidth: height
-                    }
-                    MobileShell.BatteryIndicator {
-                        spacing: root.elementSpacing
-                        textPixelSize: root.textPixelSize
-                        implicitHeight: mainRow.rowHeight
-                        Layout.preferredWidth: height
+                            Rectangle {
+                                x: 0
+                                y: 0
+                                width: Math.round(23 * parent.parent.chargeRatio)
+                                height: 12
+                                radius: 3
+                                color: root.isCharging ? "#34D399" : "#FFFFFF"
+                            }
+
+                            Canvas {
+                                visible: root.isCharging
+                                anchors.centerIn: parent
+                                width: 8
+                                height: 10
+                                onPaint: {
+                                    var ctx = getContext("2d");
+                                    ctx.reset();
+                                    ctx.fillStyle = "#062E1B";
+                                    ctx.beginPath();
+                                    ctx.moveTo(4.8, 0.5);
+                                    ctx.lineTo(1.2, 5.4);
+                                    ctx.lineTo(3.9, 5.4);
+                                    ctx.lineTo(3.2, 9.5);
+                                    ctx.lineTo(6.8, 4.6);
+                                    ctx.lineTo(4.1, 4.6);
+                                    ctx.closePath();
+                                    ctx.fill();
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            x: 24
+                            y: 4.5
+                            width: 1.8
+                            height: 4
+                            radius: 0.9
+                            color: "#FFFFFF"
+                        }
                     }
                 }
             }
 
-            // extra row with date and mobile provider (for quicksettings panel)
             RowLayout {
                 spacing: 0
                 visible: root.showSecondRow
                 Layout.fillWidth: true
-
                 PlasmaComponents.Label {
                     text: clockSource.dateTime.toLocaleDateString(Qt.locale(), Locale.LongFormat)
-                    color: Kirigami.Theme.disabledTextColor
+                    color: Qt.rgba(1, 1, 1, 0.72)
+                    font.family: "Google Sans Flex"
                     font.pixelSize: root.smallerTextPixelSize
                 }
-
                 Item { Layout.fillWidth: true }
-
                 PlasmaComponents.Label {
                     visible: root.showTime
-                    text: MobileShell.SignalStrengthInfo.label
-                    color: Kirigami.Theme.disabledTextColor
+                    text: root.carrierText
+                    color: Qt.rgba(1, 1, 1, 0.72)
+                    font.family: "Google Sans Flex"
                     font.pixelSize: root.smallerTextPixelSize
                     horizontalAlignment: Qt.AlignRight
                 }
             }
         }
     }
-}
+

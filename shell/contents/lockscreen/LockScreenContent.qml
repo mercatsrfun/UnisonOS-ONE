@@ -284,6 +284,7 @@ Item {
         // Left quick action button
         QuickActionButton {
             id: leftButton
+            sharedBlurredBg: nowBarPill.sharedBlurredBg
             torchIntensity: nowBarPill.flashlightVisualLevel
             buttonAction: ShellSettings.Settings.lockscreenLeftButtonAction
             opacity: Math.max(0, 1 - 0 * 2)
@@ -317,6 +318,7 @@ Item {
         // Right quick action button
         QuickActionButton {
             id: rightButton
+            sharedBlurredBg: nowBarPill.sharedBlurredBg
             isRightButton: true
             onActionTriggered: root.passwordRequested()
             buttonAction: ShellSettings.Settings.lockscreenRightButtonAction

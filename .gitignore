@@ -1,6 +1,8 @@
 build/
 *.o
-*.qsb
 .cache/
 qmlcache/
 *.pyc
+!*.frag
+!*.qsb
+!*.frag.qsb

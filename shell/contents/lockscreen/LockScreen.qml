@@ -202,6 +202,7 @@ Item {
     // Container for lockscreen contents
     Item {
         id: lockscreenContainer
+        UnisonWallpaper { id: unisonLockBg; anchors.fill: parent; isUnlocked: false; z: -5 }
         anchors.fill: parent
         z: 2
 

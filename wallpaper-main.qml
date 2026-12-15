@@ -95,6 +95,18 @@ WallpaperItem {
         }
     }
 
+    Loader {
+        id: unisonHomeWallpaperLoader
+        anchors.fill: parent
+        z: 10
+        source: Qt.resolvedUrl("shell/contents/lockscreen/UnisonWallpaper.qml")
+        onLoaded: {
+            if (item) {
+                item.isUnlocked = true;
+            }
+        }
+    }
+
     Component.onDestruction: {
         if (root.pluginName === "org.kde.slideshow") {
             root.configuration.writeConfig(); // Save the last position
