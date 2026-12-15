@@ -124,7 +124,7 @@ Item {
         }
 
         sourceComponent: WallpaperBlur {
-            source: wallpaper
+            source: unisonLockBg
             opacity: Math.min(1.0, flickable.openFactor * 2.2)
         }
     }
@@ -306,7 +306,7 @@ Item {
             height: parent.height
             y: -flickable.position * 0.85
 
-            liveBgItem: wallpaper
+            liveBgItem: unisonLockBg
             screenPowerT: root.screenPowerT
             lockScreenState: root.lockScreenState
             notificationsModel: root.notifModel
