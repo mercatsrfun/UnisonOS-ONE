@@ -170,11 +170,14 @@ void main() {
         if (m <= 0.001) { fragColor = vec4(0.0); return; }
         vec2 scrUv = clamp((ubuf.bgRect.xy + uv * ubuf.bgRect.zw) / max(ubuf.screenSize, vec2(1.0)), vec2(0.002), vec2(0.998));
         vec3 base = texture(bgSource, scrUv).rgb;
-        base = mix(base, blendLuminosity(base, vec3(0.412)), 0.40);
-        base = mix(base, blendSoftLight(base, vec3(1.0)), mix(0.18, 0.34, clamp(ubuf.progress, 0.0, 1.0)));
-        base += vec3(1.0) * (1.0 - smoothstep(22.0, 24.0, dist)) * 0.045;
-        float topW = clamp(0.5 - (p.y / max(rOut, 1.0)) * 0.65, 0.0, 1.0);
-        base += vec3(1.0) * (1.0 - smoothstep(0.0, 1.5, abs(dOut + 0.75))) * mix(0.10, 0.32, topW);
+        base = mix(base, blendLuminosity(base, vec3(0.411765)), 0.12);
+        float plusLighter = mix(0.16, 0.28, clamp(ubuf.progress, 0.0, 1.0));
+        base = clamp(base + vec3(plusLighter), 0.0, 1.0);
+        float dShifted = length(p - vec2(0.0, 1.0)) - rOut;
+        float innerShadow = smoothstep(-2.4, 1.8, dShifted);
+        base = clamp(base + vec3(1.0) * innerShadow * 0.22, 0.0, 1.0);
+        float topRim = clamp(0.5 - (p.y / max(rOut, 1.0)) * 0.65, 0.0, 1.0);
+        base += vec3(1.0) * (1.0 - smoothstep(0.0, 1.1, abs(dOut + 0.55))) * mix(0.03, 0.15, topRim);
         float a = m * ubuf.qt_Opacity;
         fragColor = vec4(clamp(base, 0.0, 1.0) * a, a);
         return;

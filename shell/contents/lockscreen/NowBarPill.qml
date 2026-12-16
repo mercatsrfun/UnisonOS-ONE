@@ -431,7 +431,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: cardRoot.card ? cardRoot.card.label : ""
-                                color: "#FFFFFF"; font.family: "Google Sans Flex"; font.pixelSize: 15; font.weight: Font.Medium
+                                color: "#FFFFFF"; font.family: "Plus Jakarta Sans"; font.pixelSize: 15; font.weight: Font.Medium
                                 elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
                                 transform: [
                                     Scale {
@@ -802,22 +802,22 @@ Item {
                       Text {
                           Layout.fillWidth: true
                           text: root.briefPeriod === "morning" ? "Good morning!" : (root.briefPeriod === "midday" ? "Good afternoon!" : (root.briefPeriod === "afternoon" ? "Good evening!" : "Good night!"))
-                          color: "#FFFFFF"; font.family: "Google Sans Flex"; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight
+                          color: "#FFFFFF"; font.family: "Plus Jakarta Sans"; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight
                       }
                       Text {
                           text: Qt.formatTime(new Date(), "hh:mm")
-                          color: Qt.rgba(1,1,1,0.68); font.family: "Google Sans Flex"; font.pixelSize: 12; font.weight: Font.Medium
+                          color: Qt.rgba(1,1,1,0.68); font.family: "Plus Jakarta Sans"; font.pixelSize: 12; font.weight: Font.Medium
                       }
                   }
                   Text {
                       Layout.fillWidth: true
                       text: "Vacoas-Phoenix · " + root.weatherTemp + "C " + root.weatherCond
-                      color: Qt.rgba(1,1,1,0.82); font.family: "Google Sans Flex"; font.pixelSize: 12; font.weight: Font.Normal; elide: Text.ElideRight
+                      color: Qt.rgba(1,1,1,0.82); font.family: "Plus Jakarta Sans"; font.pixelSize: 12; font.weight: Font.Normal; elide: Text.ElideRight
                   }
                   Text {
                       Layout.fillWidth: true
                       text: root.customBriefSummary.length > 0 ? root.customBriefSummary : ("All caught up · Battery " + root.effectiveBatPercent + "%")
-                      color: Qt.rgba(1,1,1,0.72); font.family: "Google Sans Flex"; font.pixelSize: 12; font.weight: Font.Normal; elide: Text.ElideRight
+                      color: Qt.rgba(1,1,1,0.72); font.family: "Plus Jakarta Sans"; font.pixelSize: 12; font.weight: Font.Normal; elide: Text.ElideRight
                   }
               }
 

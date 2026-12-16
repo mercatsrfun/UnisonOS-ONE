@@ -3,11 +3,9 @@ import QtQuick.Layouts
 import QtQuick.Effects
 import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.clock
 import org.kde.plasma.components 3.0 as PlasmaComponents
 import org.kde.plasma.private.mobileshell as MobileShell
 import org.kde.plasma.private.mobileshell.shellsettingsplugin as ShellSettings
-import org.kde.plasma.private.mobileshell.state as MobileShellState
 
 Item {
     id: root
@@ -20,19 +18,16 @@ Item {
     readonly property real elementSpacing: 7
     property real chargingWatts: 0.0
     property bool briefPluggedIn: false
+    property bool wifiTxActive: true
+    property bool wifiRxActive: false
 
-    readonly property int batteryPercent: Math.max(0, Math.min(100, Math.round(MobileShell.BatteryInfo.percent || 75)))
-    readonly property bool isCharging: Boolean(MobileShell.BatteryInfo.pluggedIn) || root.briefPluggedIn
+    readonly property int batteryPercent: Math.max(0, Math.min(100, Math.round(MobileShell.BatteryInfo.percent || 70)))
+    readonly property bool isCharging: false
 
     readonly property string carrierText: {
         var lbl = (MobileShell.SignalStrengthInfo.label || "").trim();
-        if (lbl.length === 0 || lbl === "No SIM" || lbl === "SIM Locked") return "PROVIDER";
+        if (lbl.length === 0 || lbl === "No SIM" || lbl === "SIM Locked") return "MY.T";
         return lbl.toUpperCase();
-    }
-
-    readonly property bool hasCellular: {
-        var lbl = (MobileShell.SignalStrengthInfo.label || "").trim();
-        return lbl.length > 0 && lbl !== "No SIM" && lbl !== "SIM Locked";
     }
 
     function pollBriefTelemetry() {
@@ -58,8 +53,17 @@ Item {
         onTriggered: root.pollBriefTelemetry()
     }
 
-    Clock { id: clockSource }
-    MobileShellState.PanelSettingsDBusClient { id: panelSettings; screenName: Screen.name }
+    QtObject {
+        id: clockSource
+        property var dateTime: new Date()
+        property Timer _t: Timer {
+            interval: 1000
+            running: true
+            repeat: true
+            onTriggered: clockSource.dateTime = new Date()
+        }
+    }
+    QtObject { id: panelSettings; property real statusBarLeftPadding: 0; property real statusBarRightPadding: 0 }
 
     MultiEffect {
         anchors.fill: control
@@ -95,35 +99,23 @@ Item {
                 Item {
                     id: leftSlot
                     Layout.alignment: Qt.AlignVCenter
-                    implicitHeight: 26
-                    implicitWidth: root.isCharging ? chargePill.implicitWidth : (root.showTime ? timeLabel.implicitWidth : carrierLabel.implicitWidth)
+                    implicitHeight: 24
+                    implicitWidth: root.isCharging ? chargePill.implicitWidth : carrierLabel.implicitWidth
 
                     Behavior on implicitWidth {
                         NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
                     }
 
                     Text {
-                        id: timeLabel
-                        visible: root.showTime && !root.isCharging
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Qt.formatTime(clockSource.dateTime, "h:mm")
-                        color: "#FFFFFF"
-                        font.family: "Google Sans Flex"
-                        font.pixelSize: 19
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: -0.2
-                    }
-
-                    Text {
                         id: carrierLabel
-                        visible: !root.showTime && !root.isCharging
+                        visible: !root.isCharging
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.carrierText
                         color: "#FFFFFF"
-                        font.family: "Google Sans Flex"
-                        font.pixelSize: 15
+                        font.family: "Plus Jakarta Sans"
+                        font.pixelSize: 16
                         font.weight: Font.DemiBold
-                        font.letterSpacing: 0.5
+                        font.letterSpacing: 0.4
                     }
 
                     Rectangle {
@@ -158,7 +150,7 @@ Item {
                                     ? (root.batteryPercent + "% · " + Math.round(root.chargingWatts) + "W")
                                     : (root.batteryPercent + "%")
                                 color: "#FFFFFF"
-                                font.family: "Google Sans Flex"
+                                font.family: "Plus Jakarta Sans"
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
                             }
@@ -167,61 +159,139 @@ Item {
                 }
 
                 Item { Layout.fillWidth: true }
-                    Item {
-                        width: 26
-                        height: 13
+                RowLayout {
+                    id: indicators
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: root.elementSpacing
+
+                    Canvas {
+                        id: wifi6Canvas
+                        width: 28
+                        height: 22
                         Layout.alignment: Qt.AlignVCenter
-                        readonly property real chargeRatio: Math.max(0.08, Math.min(1.0, root.batteryPercent / 100.0))
+                        property bool tx: root.wifiTxActive
+                        property bool rx: root.wifiRxActive
+                        onTxChanged: requestPaint()
+                        onRxChanged: requestPaint()
+                        onPaint: {
+                            var ctx = getContext("2d");
+                            ctx.reset();
+                            ctx.fillStyle = "#FFFFFF";
+                            ctx.strokeStyle = "#FFFFFF";
+                            ctx.font = "700 9px 'Plus Jakarta Sans', sans-serif";
+                            ctx.textBaseline = "top";
+                            ctx.fillText("6", 0.5, 1.5);
 
-                        Rectangle {
-                            x: 0
-                            y: 0.5
-                            width: 23
-                            height: 12
-                            radius: 3.5
-                            color: Qt.rgba(1, 1, 1, 0.24)
-                            border.width: 1.5
-                            border.color: "#FFFFFF"
-                            clip: true
+                            var cx = 13.5, cy = 18.0;
+                            ctx.lineCap = "round";
+                            ctx.lineWidth = 2.1;
 
-                            Rectangle {
-                                x: 0
-                                y: 0
-                                width: Math.round(23 * parent.parent.chargeRatio)
-                                height: 12
-                                radius: 3
-                                color: root.isCharging ? "#34D399" : "#FFFFFF"
-                            }
+                            ctx.beginPath();
+                            ctx.arc(cx, cy, 13.2, -Math.PI * 0.72, -Math.PI * 0.25);
+                            ctx.stroke();
 
-                            Canvas {
-                                visible: root.isCharging
-                                anchors.centerIn: parent
-                                width: 8
-                                height: 10
-                                onPaint: {
-                                    var ctx = getContext("2d");
-                                    ctx.reset();
-                                    ctx.fillStyle = "#062E1B";
-                                    ctx.beginPath();
-                                    ctx.moveTo(4.8, 0.5);
-                                    ctx.lineTo(1.2, 5.4);
-                                    ctx.lineTo(3.9, 5.4);
-                                    ctx.lineTo(3.2, 9.5);
-                                    ctx.lineTo(6.8, 4.6);
-                                    ctx.lineTo(4.1, 4.6);
-                                    ctx.closePath();
-                                    ctx.fill();
-                                }
+                            ctx.beginPath();
+                            ctx.arc(cx, cy, 9.0, -Math.PI * 0.74, -Math.PI * 0.26);
+                            ctx.stroke();
+
+                            ctx.beginPath();
+                            ctx.arc(cx, cy, 4.8, -Math.PI * 0.76, -Math.PI * 0.24);
+                            ctx.stroke();
+
+                            ctx.beginPath();
+                            ctx.moveTo(cx, cy - 1.3);
+                            ctx.lineTo(cx + 1.3, cy);
+                            ctx.lineTo(cx, cy + 1.3);
+                            ctx.lineTo(cx - 1.3, cy);
+                            ctx.closePath();
+                            ctx.fill();
+
+                            ctx.fillStyle = tx ? "#FFFFFF" : "rgba(255,255,255,0.45)";
+                            ctx.beginPath();
+                            ctx.moveTo(23.5, 11.8);
+                            ctx.lineTo(26.5, 14.8);
+                            ctx.lineTo(20.5, 14.8);
+                            ctx.closePath();
+                            ctx.fill();
+
+                            ctx.fillStyle = rx ? "#FFFFFF" : "rgba(255,255,255,0.45)";
+                            ctx.beginPath();
+                            ctx.moveTo(23.5, 19.6);
+                            ctx.lineTo(26.5, 16.6);
+                            ctx.lineTo(20.5, 16.6);
+                            ctx.closePath();
+                            ctx.fill();
+                        }
+                    }
+
+                    Canvas {
+                        id: cell5gCanvas
+                        width: 26
+                        height: 22
+                        Layout.alignment: Qt.AlignVCenter
+                        onPaint: {
+                            var ctx = getContext("2d");
+                            ctx.reset();
+                            ctx.fillStyle = "#FFFFFF";
+                            ctx.font = "700 9px 'Plus Jakarta Sans', sans-serif";
+                            ctx.textBaseline = "top";
+                            ctx.fillText("5G", 0.5, 1.5);
+
+                            var bars = [4.0, 6.0, 9.0, 12.0, 17.0];
+                            for (var i = 0; i < bars.length; i++) {
+                                var bx = 2.0 + i * 5.0;
+                                var bh = bars[i];
+                                var by = 19.8 - bh;
+                                ctx.beginPath();
+                                ctx.roundedRect(bx, by, 2.7, bh, 1.35, 1.35);
+                                ctx.fill();
                             }
                         }
+                    }
+                    Canvas {
+                        id: batteryPillCanvas
+                        width: 36
+                        height: 22
+                        Layout.alignment: Qt.AlignVCenter
+                        property int pct: root.batteryPercent
+                        property bool charging: root.isCharging
+                        onPctChanged: requestPaint()
+                        onChargingChanged: requestPaint()
+                        onPaint: {
+                            var ctx = getContext("2d");
+                            ctx.reset();
 
-                        Rectangle {
-                            x: 24
-                            y: 4.5
-                            width: 1.8
-                            height: 4
-                            radius: 0.9
-                            color: "#FFFFFF"
+                            var grad = ctx.createLinearGradient(0, 3, 32, 20);
+                            if (charging) {
+                                grad.addColorStop(0.0, "#34D399");
+                                grad.addColorStop(1.0, "#10B981");
+                            } else {
+                                grad.addColorStop(0.0, "rgba(255, 255, 255, 1.0)");
+                                grad.addColorStop(1.0, "rgba(255, 255, 255, 0.72)");
+                            }
+
+                            ctx.fillStyle = grad;
+                            ctx.beginPath();
+                            ctx.roundedRect(0.5, 3.2, 31.0, 16.2, 5.2, 5.2);
+                            ctx.fill();
+
+                            ctx.beginPath();
+                            ctx.moveTo(32.5, 8.2);
+                            ctx.lineTo(33.8, 8.2);
+                            ctx.quadraticCurveTo(35.0, 8.2, 35.0, 9.4);
+                            ctx.lineTo(35.0, 13.2);
+                            ctx.quadraticCurveTo(35.0, 14.4, 33.8, 14.4);
+                            ctx.lineTo(32.5, 14.4);
+                            ctx.closePath();
+                            ctx.fill();
+
+                            ctx.globalCompositeOperation = "destination-out";
+                            ctx.fillStyle = "#000000";
+                            ctx.font = "800 11px 'Plus Jakarta Sans', sans-serif";
+                            ctx.textAlign = "center";
+                            ctx.textBaseline = "middle";
+                            ctx.fillText(String(pct), 16.0, 11.6);
+                            ctx.globalCompositeOperation = "source-over";
                         }
                     }
                 }
@@ -234,7 +304,7 @@ Item {
                 PlasmaComponents.Label {
                     text: clockSource.dateTime.toLocaleDateString(Qt.locale(), Locale.LongFormat)
                     color: Qt.rgba(1, 1, 1, 0.72)
-                    font.family: "Google Sans Flex"
+                    font.family: "Plus Jakarta Sans"
                     font.pixelSize: root.smallerTextPixelSize
                 }
                 Item { Layout.fillWidth: true }
@@ -242,11 +312,11 @@ Item {
                     visible: root.showTime
                     text: root.carrierText
                     color: Qt.rgba(1, 1, 1, 0.72)
-                    font.family: "Google Sans Flex"
+                    font.family: "Plus Jakarta Sans"
                     font.pixelSize: root.smallerTextPixelSize
                     horizontalAlignment: Qt.AlignRight
                 }
             }
         }
     }
-
+}

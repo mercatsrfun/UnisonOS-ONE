@@ -129,7 +129,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 text: (root.lockScreenState.pinLabel && root.lockScreenState.pinLabel.length > 0 && root.lockScreenState.pinLabel !== "Enter PIN")
                       ? root.lockScreenState.pinLabel : "Enter Pin"
-                font.family: "Google Sans Flex"
+                font.family: "Plus Jakarta Sans"
                 font.pixelSize: 18
                 font.weight: Font.DemiBold
                 color: "#FFFFFF"
@@ -284,7 +284,7 @@ Item {
                             visible: button.isDigit
                             anchors.centerIn: parent
                             text: modelData
-                            font.family: "Google Sans Flex"
+                            font.family: "Plus Jakarta Sans"
                             font.pixelSize: 30
                             font.weight: Font.DemiBold
                             color: Qt.rgba(1.0, 1.0, 1.0, button.pressed ? 1.0 : 0.50)
@@ -342,7 +342,7 @@ Item {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: "Swipe up to use fingerprint"
-            font.family: "Google Sans Flex"
+            font.family: "Plus Jakarta Sans"
             font.pixelSize: 15
             font.weight: Font.Medium
             color: Qt.rgba(1.0, 1.0, 1.0, 0.85)

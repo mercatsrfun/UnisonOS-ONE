@@ -80,7 +80,6 @@ WallpaperItem {
             usedInConfig: false
             //the oneliner of difference between image and slideshow wallpapers
             renderingMode: (root.pluginName === "org.kde.image") ? Wallpaper.ImageBackend.SingleImage : Wallpaper.ImageBackend.SlideShow
-            dynamicMode: root.configuration.DynamicMode
             targetSize: imageView.sourceSize
             slidePaths: root.configuration.SlidePaths
             slideTimer: root.configuration.SlideInterval
@@ -99,7 +98,7 @@ WallpaperItem {
         id: unisonHomeWallpaperLoader
         anchors.fill: parent
         z: 10
-        source: Qt.resolvedUrl("shell/contents/lockscreen/UnisonWallpaper.qml")
+        source: Qt.resolvedUrl("UnisonWallpaper.qml")
         onLoaded: {
             if (item) {
                 item.isUnlocked = true;

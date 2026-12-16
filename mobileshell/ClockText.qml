@@ -13,7 +13,7 @@ RowLayout {
         text: Qt.formatTime(clockSource.dateTime, is24HourTime ? "h:mm" : "h:mm ap")
         color: "#FFFFFF"
         verticalAlignment: Text.AlignVCenter
-        font.family: "Google Sans Flex"
+        font.family: "Plus Jakarta Sans"
         font.pixelSize: 15
         font.weight: Font.Bold
         font.letterSpacing: 0.2

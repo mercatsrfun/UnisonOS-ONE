@@ -30,6 +30,18 @@ Item {
 
     signal passwordRequested()
 
+    StatusBar {
+        id: lockscreenTopStatusBar
+        anchors.top: parent.top
+        anchors.topMargin: 6
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 44
+        z: 120
+        showTime: false
+        showDropShadow: true
+    }
+
     // Vertical layout
     ColumnLayout {
         id: verticalLayout
@@ -233,7 +245,7 @@ Item {
                       ? qsTr("+1 Notification")
                       : qsTr("+%1 Notifications").arg(notifSummaryPill.totalCount)
                 color: "#FFFFFF"
-                font.family: "Google Sans Flex"
+                font.family: "Plus Jakarta Sans"
                 font.pixelSize: 15
                 font.weight: Font.Medium
                 font.letterSpacing: 0.1
@@ -272,7 +284,7 @@ Item {
         opacity: root.bottomPowerOpacity
         visible: opacity > 0.005
 
-        readonly property int sideMargin: 16
+        readonly property int sideMargin: 23
         readonly property bool isVisible: true
 
         Layout.fillWidth: true

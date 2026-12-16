@@ -32,7 +32,7 @@ Item {
 
     property real offset: 0
 
-    MobileShell.StatusBar {
+    StatusBar {
         id: topPanel
         anchors.fill: parent
 

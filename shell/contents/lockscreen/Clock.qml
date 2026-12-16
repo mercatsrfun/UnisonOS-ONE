@@ -32,7 +32,7 @@ Item {
     readonly property bool isDateEasterEgg: (root.currentDateTime.getMonth() + 1) === 12 && root.currentDateTime.getDate() === 25
 
     component DateText : Text {
-        font.family: "Google Sans Flex"
+        font.family: "Plus Jakarta Sans"
         font.pixelSize: 22
         font.weight: Font.Normal
         font.variableAxes: ({ "wght": 700, "wdth": 107, "ROND": 100, "opsz": 22 })
@@ -60,7 +60,7 @@ Item {
             anchors.centerIn: parent
             text: fg.text
             color: "#FFFFFF"
-            font.family: "Google Sans Flex"
+            font.family: "Plus Jakarta Sans"
             font.variableAxes: ({ "wght": 700, "wdth": 107, "ROND": 100, "opsz": 120 })
             font.pixelSize: fg.pixelSize
             font.weight: fg.fontWeight
@@ -80,7 +80,7 @@ Item {
             anchors.verticalCenterOffset: 1.0
             text: fg.text
             color: "#FFFFFF"
-            font.family: "Google Sans Flex"
+            font.family: "Plus Jakarta Sans"
             font.variableAxes: ({ "wght": 700, "wdth": 107, "ROND": 100, "opsz": 120 })
             font.pixelSize: fg.pixelSize
             font.weight: fg.fontWeight
